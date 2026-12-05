@@ -1,0 +1,118 @@
+# GEM museum graph for the Phase 1 simulator.
+#
+# Structure comes from the mentor's feedback (sections 3, 4, 7, 11 and the appendix).
+# Every number marked [placeholder] is OUR estimate, because real GEM data cannot be
+# shared. Each one has a row in docs/02_assumptions.md and can be sanity-checked with
+# the mentor. Times are in minutes.
+
+options:
+  include_childrens_museum: true      # mentor: "optionally the Children's Museum"
+
+entry_node: grand_hall                # mentor: mandatory entry AND exit node
+exit_node: grand_hall
+mandatory_transition: grand_staircase # mentor: everyone going to the upper galleries passes here
+
+# dwell = time spent in the node per visit.
+#   normal    : mean, sd
+#   lognormal : mean (of the distribution), sigma (spread on the log scale)
+# min / max clip the sampled value.
+nodes:
+  - id: grand_hall
+    name: Grand Hall (Atrium)
+    kind: hub
+    area_sqm: 10000                   # appendix
+    dwell: {family: normal, mean: 5.0, sd: 2.0, min: 2.0, max: 15.0}   # [placeholder] orientation / regrouping
+
+  - id: grand_staircase
+    name: Grand Staircase (transitional gallery)
+    kind: transition
+    area_sqm: 6000                    # appendix
+    dwell: {family: normal, mean: 6.5, sd: 1.0, min: 5.0, max: 8.0}    # mentor: 5 to 8 min to transit (escalators), incl. stops
+
+  - id: galleries_1_3
+    name: Galleries 1-3 (Prehistoric to Old Kingdom, First Intermediate)
+    kind: gallery
+    area_sqm: null                    # not in the appendix
+    dwell: {family: normal, mean: 25.0, sd: 8.0, min: 8.0, max: 60.0}  # [placeholder] mentor: small gallery 8 to 10 min each
+
+  - id: galleries_4_6
+    name: Galleries 4-6 (Middle Kingdom, Second Intermediate)
+    kind: gallery
+    area_sqm: null
+    dwell: {family: normal, mean: 25.0, sd: 8.0, min: 8.0, max: 60.0}  # [placeholder]
+
+  - id: galleries_7_9
+    name: Galleries 7-9 (New Kingdom, without the Tutankhamun halls)
+    kind: gallery
+    area_sqm: null
+    dwell: {family: normal, mean: 45.0, sd: 12.0, min: 15.0, max: 90.0}  # mentor: New Kingdom section can take 45 min
+
+  - id: galleries_10_12
+    name: Galleries 10-12 (Third Intermediate, Late, Greco-Roman)
+    kind: gallery
+    area_sqm: null
+    dwell: {family: normal, mean: 30.0, sd: 10.0, min: 10.0, max: 75.0}  # [placeholder]
+
+  - id: tutankhamun_a
+    name: Tutankhamun gallery A
+    kind: gallery
+    area_sqm: 3625                    # appendix: 7,000 to 7,500 for both halls, split in half
+    dwell: {family: lognormal, mean: 30.0, sigma: 0.5, min: 10.0, max: 90.0}  # mentor: lognormal, about 60 min for both halls, long tail
+
+  - id: tutankhamun_b
+    name: Tutankhamun gallery B
+    kind: gallery
+    area_sqm: 3625
+    dwell: {family: lognormal, mean: 30.0, sigma: 0.5, min: 10.0, max: 90.0}
+
+  - id: khufu_ships
+    name: Khufu Ships Museum
+    kind: special
+    area_sqm: null
+    requires_dedicated_trip: true     # mentor: no passing through, needs its own trip
+    outdoor_trip: true                # mentor: outdoor transition, matters in summer heat
+    dwell: {family: normal, mean: 25.0, sd: 8.0, min: 10.0, max: 60.0}  # [placeholder]
+
+  - id: childrens_museum
+    name: Children's Museum
+    kind: optional
+    optional: true
+    area_sqm: 5000                    # appendix
+    dwell: {family: normal, mean: 60.0, sd: 20.0, min: 20.0, max: 120.0}  # [placeholder] mostly family visitors
+
+# Walking time on each corridor, in minutes, the same in both directions.
+# A direct edge means you can walk there without visiting the halls in between.
+# Mentor: Grand Hall to the far end of the New Kingdom galleries is 10 to 15 min;
+# the Khufu Ships Museum is even longer. All values are [placeholder] estimates.
+edges:
+  # entry level
+  - [grand_hall, grand_staircase, 2]
+  - [grand_hall, khufu_ships, 20]
+  - [grand_hall, childrens_museum, 8]
+
+  # staircase to the upper galleries (distance along the main corridor)
+  - [grand_staircase, galleries_1_3, 2]
+  - [grand_staircase, galleries_4_6, 5]
+  - [grand_staircase, galleries_7_9, 9]
+  - [grand_staircase, tutankhamun_a, 11]
+  - [grand_staircase, tutankhamun_b, 13]
+  - [grand_staircase, galleries_10_12, 16]
+
+  # lateral bypass corridors (only between halls at most 9 min apart)
+  - [galleries_1_3, galleries_4_6, 3]
+  - [galleries_1_3, galleries_7_9, 7]
+  - [galleries_1_3, tutankhamun_a, 9]
+  - [galleries_4_6, galleries_7_9, 4]
+  - [galleries_4_6, tutankhamun_a, 6]
+  - [galleries_4_6, tutankhamun_b, 8]
+  - [galleries_7_9, tutankhamun_a, 2]
+  - [galleries_7_9, tutankhamun_b, 4]
+  - [galleries_7_9, galleries_10_12, 7]
+  - [tutankhamun_a, tutankhamun_b, 2]
+  - [tutankhamun_a, galleries_10_12, 5]
+  - [tutankhamun_b, galleries_10_12, 3]
+
+# Mentor section 11: limited-mobility visitors use the elevator instead of the escalator.
+accessibility:
+  limited_mobility:
+    grand_staircase_transit: {family: normal, mean: 9.0, sd: 2.0, min: 5.0, max: 15.0}   # [placeholder]
