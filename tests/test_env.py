@@ -1,4 +1,5 @@
 import numpy as np
+
 from gemrl.envs.museum_env import MuseumEnv
 
 
@@ -7,6 +8,8 @@ def test_reset_returns_valid_observation():
     obs, info = env.reset(seed=0)
     assert obs.shape == env.observation_space.shape
     assert np.isfinite(obs).all()
+    assert env.observation_space.contains(obs)
+    assert info["action_mask"].shape == (env.action_space.n,)
 
 
 def test_episode_always_ends():
@@ -36,3 +39,76 @@ def test_same_seed_gives_same_rewards():
                 break
         results.append(rewards)
     assert results[0] == results[1]
+
+
+def test_from_the_grand_hall_only_the_staircase_khufu_and_childrens_museum_are_reachable():
+    env = MuseumEnv()
+    _, info = env.reset(seed=1)
+    mask = info["action_mask"]
+    allowed = {env.g.ids[j] for j in range(env.n) if mask[j]}
+    assert allowed == {"grand_staircase", "khufu_ships", "childrens_museum"}
+    assert mask[env.rest_action] and mask[env.exit_action]
+
+
+def test_tutankhamun_cannot_be_reached_without_the_staircase():
+    env = MuseumEnv()
+    _, info = env.reset(seed=2)
+    assert not info["action_mask"][env.g.index_of("tutankhamun_a")]
+
+
+def test_a_full_tour_and_graceful_exit():
+    env = MuseumEnv()
+    env.reset(seed=3)
+    env.budget = 400.0                         # plenty of time for this check
+    path = ["grand_staircase", "galleries_7_9", "tutankhamun_a"]
+    for node in path:
+        _, r, terminated, truncated, _ = env.step(env.g.index_of(node))
+        assert np.isfinite(r) and not terminated
+    _, r, terminated, truncated, info = env.step(env.exit_action)
+    assert terminated
+    summary = info["episode"]
+    assert summary["exited"] and summary["halls_seen"] == 2
+    assert 0.0 <= summary["top3_interest_visited"] <= 1.0
+
+
+def test_rest_reduces_fatigue():
+    env = MuseumEnv()
+    env.reset(seed=4)
+    env.budget = 400.0
+    env.step(env.g.index_of("khufu_ships"))    # long outdoor walk makes the visitor tired
+    tired = env.fatigue
+    assert tired > 0
+    env.step(env.rest_action)
+    assert env.fatigue < tired
+
+
+def test_illegal_action_is_penalised_and_costs_time():
+    env = MuseumEnv()
+    env.reset(seed=5)
+    t_before = env.t
+    _, r, _, _, _ = env.step(env.g.index_of("tutankhamun_b"))   # not reachable from the hall
+    assert r < 0 and env.t > t_before
+
+
+def test_observations_stay_inside_the_space_and_rewards_are_finite():
+    env = MuseumEnv()
+    for seed in range(30):
+        obs, info = env.reset(seed=seed)
+        done = False
+        while not done:
+            valid = np.flatnonzero(info["action_mask"])
+            obs, r, terminated, truncated, info = env.step(int(np.random.default_rng(seed).choice(valid)))
+            assert env.observation_space.contains(obs) and np.isfinite(r)
+            done = terminated or truncated
+
+
+def test_tutankhamun_waits_are_longer_at_peak_than_in_the_afternoon_lull():
+    env = MuseumEnv()
+    env.reset(seed=6)
+    env._node_noise[:] = 0.0
+    tut = env.g.index_of("tutankhamun_a")
+    env.arrival = 0.0
+    peak = env._wait_minutes(tut, env._occupancy(75.0)[tut])
+    env.arrival = 0.0
+    lull = env._wait_minutes(tut, env._occupancy(180.0)[tut])
+    assert peak > 2 * lull
