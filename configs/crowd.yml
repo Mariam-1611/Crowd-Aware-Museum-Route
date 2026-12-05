@@ -1,0 +1,83 @@
+# Crowd dynamics, scenarios, timed-entry batches, and tour-group schedules (Phase 1).
+# Every number is documented in docs/02_assumptions.md.
+
+active_scenario: peak_season
+
+scenarios:
+  peak_season:                               # October - April (cooler weather, heavy tour groups)
+    opening_window: 540.0                    # 9 AM to 6 PM (minutes)
+    daily_visitors: 5000                     # mentor section 10: Phase 1 baseline ~5,000/day
+    tour_group_share: 0.35                   # fraction of daily visitors arriving in organized tour groups
+    outdoor_fatigue_factor: 1.5
+  low_season:                                # May - September (35-45 C heat, fewer tour groups)
+    opening_window: 540.0                    # 9 AM to 6 PM
+    daily_visitors: 3500
+    tour_group_share: 0.20
+    outdoor_fatigue_factor: 2.2              # mentor section 7: summer heat penalizes outdoor trips
+  ramadan:                                   # 9 AM to 4 PM compressed schedule
+    opening_window: 420.0
+    daily_visitors: 4000
+    tour_group_share: 0.25
+    outdoor_fatigue_factor: 1.6
+  extended_hours:                            # Wednesdays & Saturdays 9 AM to 9 PM
+    opening_window: 720.0
+    daily_visitors: 5500
+    tour_group_share: 0.30
+    outdoor_fatigue_factor: 1.5
+
+crowd_sharpness: 3.0                         # non-linear crowding exponent (mentor section 5)
+default_max_wait: 15.0
+default_capacity: 300.0
+node_noise_sd: 0.04
+
+# Comfortable simultaneous capacity per node (used to normalize active headcount to occupancy in [0, 1])
+node_capacity:
+  grand_hall: 800.0
+  grand_staircase: 320.0
+  galleries_1_3: 300.0
+  galleries_4_6: 300.0
+  galleries_7_9: 600.0
+  galleries_10_12: 300.0
+  tutankhamun_a: 480.0
+  tutankhamun_b: 480.0
+  khufu_ships: 180.0
+  childrens_museum: 220.0
+
+max_wait:
+  grand_hall: 0.0
+  grand_staircase: 8.0
+  tutankhamun_a: 45.0                        # mentor section 9.1: ~40-min waits at Tutankhamun peak
+  tutankhamun_b: 45.0
+
+base_popularity:
+  grand_hall: 0.60
+  grand_staircase: 0.50
+  galleries_1_3: 0.35
+  galleries_4_6: 0.35
+  galleries_7_9: 0.60
+  galleries_10_12: 0.30
+  tutankhamun_a: 0.90
+  tutankhamun_b: 0.90
+  khufu_ships: 0.25
+  childrens_museum: 0.30
+
+# Timed-entry independent visitor pulses (mentor section 5: mandatory online slots since Dec 2025)
+timed_entry:
+  slot_interval_minutes: 60.0                # hourly entry slots starting at opening
+  last_slot_before_close: 90.0
+  tutankhamun_visit_prob: 0.85
+
+# Organized tour groups (mentor sections 6 & 13): 15-40 people on fixed routes in two rush windows
+tour_groups:
+  windows_minutes:                           # relative to 9:00 AM opening: 9:30-11:00 and 13:00-14:30
+    - [30.0, 120.0]
+    - [240.0, 330.0]
+  group_size_range: [15, 40]                 # inclusive integer range
+  dwell_scale: 0.80                          # guided groups move slightly faster than lingering individuals
+  routes:
+    - weight: 0.45                           # Classic highlights: Staircase -> Old/New Kingdom -> Tutankhamun
+      nodes: [grand_hall, grand_staircase, galleries_1_3, galleries_7_9, tutankhamun_a, tutankhamun_b, grand_staircase, grand_hall]
+    - weight: 0.35                           # Tutankhamun Express
+      nodes: [grand_hall, grand_staircase, tutankhamun_a, tutankhamun_b, galleries_7_9, grand_staircase, grand_hall]
+    - weight: 0.20                           # Full sweep including Khufu Ships
+      nodes: [grand_hall, grand_staircase, galleries_4_6, galleries_7_9, tutankhamun_a, tutankhamun_b, grand_staircase, grand_hall, khufu_ships, grand_hall]

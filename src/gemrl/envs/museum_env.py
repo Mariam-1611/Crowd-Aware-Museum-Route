@@ -1,59 +1,24 @@
 """Gymnasium environment: one independent visitor in the GEM museum (Phase 1).
 
-Every number in EnvConfig is an assumption (see docs/02_assumptions.md).
+Configuration is loaded from configs/{graph,visitors,crowd,reward}.yml
+(see docs/01_mdp_spec.md and docs/02_assumptions.md).
 Actions: 0..n-1 go to a hall, n = rest, n+1 = exit through the Grand Hall.
 """
 from __future__ import annotations
 
+import copy
 import math
-from dataclasses import dataclass, field
 
 import gymnasium as gym
 import numpy as np
 from gymnasium import spaces
 
+from gemrl.config import VISITOR_TYPES, EnvConfig, load_env_config
+from gemrl.generators.crowd import generate_crowd_timeline
+from gemrl.generators.visitors import sample_visitor
 from gemrl.graph import MuseumGraph, load_graph
 
 VISITABLE_KINDS = ("gallery", "special", "optional")   # halls that give enjoyment
-
-
-@dataclass
-class EnvConfig:
-    # visit
-    budget_range: tuple = (60.0, 180.0)        # total visit time in minutes (mentor)
-    opening_window: float = 540.0              # 9 AM to 6 PM
-    p_limited_mobility: float = 0.10
-    limited_mobility_walk_multiplier: float = 1.3
-    # crowd: tour-group surges around 10:15 and 13:45 (mentor: 9:30-11:00 and 13:00-14:30)
-    surge_centers: tuple = (75.0, 285.0)
-    surge_width: float = 30.0
-    crowd_sharpness: float = 3.0               # non-linear crowding (mentor: exponential)
-    base_popularity: dict = field(default_factory=lambda: {
-        "grand_hall": 0.6, "grand_staircase": 0.5, "galleries_1_3": 0.35, "galleries_4_6": 0.35,
-        "galleries_7_9": 0.6, "galleries_10_12": 0.3, "tutankhamun_a": 0.9, "tutankhamun_b": 0.9,
-        "khufu_ships": 0.25, "childrens_museum": 0.3})
-    max_wait: dict = field(default_factory=lambda: {
-        "grand_hall": 0.0, "grand_staircase": 8.0, "tutankhamun_a": 45.0, "tutankhamun_b": 45.0})
-    default_max_wait: float = 15.0
-    # fatigue
-    fatigue_per_walk_min: float = 0.004
-    fatigue_per_dwell_min: float = 0.001
-    outdoor_fatigue_factor: float = 1.5
-    rest_minutes: tuple = (15.0, 20.0)
-    rest_fatigue_drop: float = 0.35
-    max_rests: int = 2
-    # reward (all terms roughly in [-1, 1], mentor section 9)
-    w_enjoyment: float = 1.0
-    w_wait: float = 0.5
-    wait_tau: float = 30.0                     # tanh(wait / tau)
-    move_cost_per_min: float = 0.01
-    revisit_factor: float = 0.3                # second visit to Tutankhamun
-    illegal_penalty: float = -0.1
-    min_viable_visit: float = 15.0
-    exit_bonus: float = 0.3
-    early_exit_penalty: float = 0.2
-    cannot_return_penalty: float = 0.3
-    stranded_penalty: float = 1.0
 
 
 class MuseumEnv(gym.Env):
@@ -62,11 +27,11 @@ class MuseumEnv(gym.Env):
     def __init__(self, graph: MuseumGraph | None = None, config: EnvConfig | None = None):
         super().__init__()
         self.g = graph if graph is not None else load_graph()
-        self.cfg = config if config is not None else EnvConfig()
+        self.cfg = config if config is not None else load_env_config()
         self.n = self.g.n_nodes
         self.rest_action, self.exit_action = self.n, self.n + 1
         self.action_space = spaces.Discrete(self.n + 2)
-        self.observation_space = spaces.Box(0.0, 1.0, shape=(4 * self.n + 4,), dtype=np.float32)
+        self.observation_space = spaces.Box(0.0, 1.0, shape=(4 * self.n + 8,), dtype=np.float32)
         self.rng = np.random.default_rng()
 
         self.hall = self.g.index_of(self.g.entry_id)
@@ -82,24 +47,16 @@ class MuseumEnv(gym.Env):
         self._stairs_mean = float(self.g.nodes[self.stairs].dwell["mean"])
 
     # ------------------------------------------------------------ helpers
-    def _surge(self, minutes_since_opening: float) -> float:
-        c = self.cfg
-        return max(math.exp(-0.5 * ((minutes_since_opening - m) / c.surge_width) ** 2) for m in c.surge_centers)
-
     def _occupancy(self, t_abs: float) -> np.ndarray:
-        occ = self._pop * (0.5 + 0.9 * self._surge(self.arrival + t_abs)) + self._node_noise
-        return np.clip(occ, 0.0, 1.0)
+        return self.crowd.occupancy(self.arrival + t_abs)
 
     def _wait_minutes(self, j: int, occupancy_j: float) -> float:
-        k = self.cfg.crowd_sharpness
+        k = self._ep_cfg.crowd_sharpness
         return float(self._maxwait[j] * (math.exp(k * occupancy_j) - 1.0) / (math.exp(k) - 1.0))
-
-    def _mult(self) -> float:
-        return self.cfg.limited_mobility_walk_multiplier if self.limited else 1.0
 
     def _exit_minutes_estimate(self, pos: int) -> float:
         extra = self._stairs_mean if self._needs_stairs[pos] else 0.0
-        return float(self._sp[pos, self.hall]) * self._mult() + extra
+        return float(self._sp[pos, self.hall]) * self.walk_mult + extra
 
     def action_masks(self) -> np.ndarray:
         mask = np.zeros(self.n + 2, dtype=bool)
@@ -111,19 +68,21 @@ class MuseumEnv(gym.Env):
                 mask[j] = True
             elif self._is_tut[j] and self.tut_revisits < 1:  # one revisit to Tutankhamun
                 mask[j] = True
-        mask[self.rest_action] = self.rests < self.cfg.max_rests
+        mask[self.rest_action] = self.rests < self._ep_cfg.max_rests
         mask[self.exit_action] = True
         return mask
 
     def _obs(self) -> np.ndarray:
         occ = self._occupancy(self.t)
-        tod = min((self.arrival + self.t) / self.cfg.opening_window, 1.0)
+        tod = min((self.arrival + self.t) / self._ep_cfg.opening_window, 1.0)
+        vtype_oh = np.eye(len(VISITOR_TYPES), dtype=np.float32)[self.visitor_type_idx]
         vec = np.concatenate([
             np.eye(self.n)[self.pos],
             self.visited,
             self.interest,
             occ,
             [max(self.budget - self.t, 0.0) / 180.0, tod, self.fatigue, float(self.limited)],
+            vtype_oh,
         ])
         return np.clip(vec, 0.0, 1.0).astype(np.float32)
 
@@ -131,38 +90,81 @@ class MuseumEnv(gym.Env):
         seen = float(np.sum(self.visited * self._visitable))
         order = np.argsort(-(self.interest * self._visitable))[:3]
         top3 = float(np.mean([self.visited[i] for i in order]))
-        return {"return": self.ret, "halls_seen": seen, "top3_interest_visited": top3,
-                "total_wait": self.total_wait, "visit_minutes": self.t, "budget": self.budget,
-                "fatigue": self.fatigue, "exited": self.exited}
+        return {
+            "return": self.ret,
+            "halls_seen": seen,
+            "top3_interest_visited": top3,
+            "total_wait": self.total_wait,
+            "visit_minutes": self.t,
+            "budget": self.budget,
+            "fatigue": self.fatigue,
+            "exited": self.exited,
+            "visitor_type": self.visitor_type,
+            "scenario": self._ep_cfg.scenario,
+            "compliance_rate": self._ep_compliance,
+        }
+
+    def _maybe_deviate(self, action: int, mask: np.ndarray) -> tuple[int, bool]:
+        """Apply visitor compliance to hall moves (0..n-1)."""
+        if action >= self.n or self._ep_compliance >= 1.0:
+            return action, True
+        if self.rng.random() <= self._ep_compliance:
+            return action, True
+        alternatives = [j for j in range(self.n) if mask[j] and j != action]
+        if not alternatives:
+            return action, True
+        weights = np.array([max(self.interest[j], 0.05) * max(self._pop[j], 0.1) for j in alternatives])
+        weights /= weights.sum()
+        chosen = int(self.rng.choice(alternatives, p=weights))
+        return chosen, False
 
     # ------------------------------------------------------------ gym API
     def reset(self, seed=None, options=None):
         super().reset(seed=seed)
         if seed is not None:
             self.rng = np.random.default_rng(seed)
-        c = self.cfg
-        self.budget = float(self.rng.uniform(*c.budget_range))
-        self.arrival = float(self.rng.uniform(0.0, max(c.opening_window - self.budget, 1.0)))
-        self.limited = bool(self.rng.random() < c.p_limited_mobility)
-        self._node_noise = self.rng.normal(0.0, 0.05, self.n)
-        # interest per hall in [0, 1]; most visitors prioritise Tutankhamun (mentor: 80 to 90 %)
-        interest = self.rng.uniform(0.1, 1.0, self.n) * self._visitable
-        if self.rng.random() < 0.85:
-            interest[self._is_tut] = self.rng.uniform(0.8, 1.0, int(self._is_tut.sum()))
-        self.interest = interest
+
+        ep_cfg = copy.copy(self.cfg)
+        if options:
+            if "scenario" in options and options["scenario"] is not None:
+                ep_cfg.apply_scenario(options["scenario"])
+        self._ep_cfg = ep_cfg
+        self._ep_compliance = float(options["compliance"]) if (options and "compliance" in options) else ep_cfg.compliance
+
+        profile = sample_visitor(self.g, ep_cfg, self.rng, self._visitable, self._is_tut)
+        self.visitor = profile
+        self.visitor_type = profile.visitor_type
+        self.visitor_type_idx = profile.type_index
+        self.budget = profile.budget
+        self.arrival = profile.arrival
+        self.limited = profile.limited_mobility
+        self.walk_mult = profile.walk_multiplier
+        self.fatigue_mult = profile.fatigue_multiplier
+        self.interest = profile.interest
+
+        self.crowd = generate_crowd_timeline(self.g, ep_cfg, self.rng, shortest_walk=self._sp)
+        self._node_noise = self.crowd.node_noise
+
         self.t, self.pos, self.fatigue = 0.0, self.hall, 0.0
         self.visited = np.zeros(self.n)
         self.visited[self.hall] = 1.0
         self.rests, self.tut_revisits = 0, 0
         self.ret, self.total_wait, self.exited = 0.0, 0.0, False
-        return self._obs(), {"action_mask": self.action_masks()}
+        return self._obs(), {
+            "action_mask": self.action_masks(),
+            "visitor_type": self.visitor_type,
+            "scenario": ep_cfg.scenario,
+        }
 
     def step(self, action):
         action = int(action)
-        c = self.cfg
+        c = self._ep_cfg
+        mask = self.action_masks()
         reward, terminated = 0.0, False
+        complied = True
+        executed_action = action
 
-        if not self.action_masks()[action]:
+        if not mask[action]:
             self.t += 1.0
             reward = c.illegal_penalty
         elif action == self.rest_action:
@@ -170,7 +172,7 @@ class MuseumEnv(gym.Env):
             self.fatigue = max(0.0, self.fatigue - c.rest_fatigue_drop)
             self.rests += 1
         elif action == self.exit_action:
-            exit_time = float(self._sp[self.pos, self.hall]) * self._mult()
+            exit_time = float(self._sp[self.pos, self.hall]) * self.walk_mult
             if self._needs_stairs[self.pos]:
                 exit_time += self.g.sample_dwell(self.stairs, self.rng, self.limited)
             self.t += exit_time
@@ -183,10 +185,12 @@ class MuseumEnv(gym.Env):
             else:
                 reward -= c.early_exit_penalty * left / self.budget        # left a lot of time unused
         else:
-            j = action
-            walk = float(self.g.walk[self.pos, j]) * self._mult()
+            j, complied = self._maybe_deviate(action, mask)
+            executed_action = j
+            walk = float(self.g.walk[self.pos, j]) * self.walk_mult
             outdoor = c.outdoor_fatigue_factor if self.g.nodes[j].outdoor_trip else 1.0
-            self.fatigue = min(1.0, self.fatigue + c.fatigue_per_walk_min * walk * (1.0 + 2.0 * self.fatigue) * outdoor)
+            walk_fatigue = c.fatigue_per_walk_min * walk * (1.0 + 2.0 * self.fatigue) * outdoor * self.fatigue_mult
+            self.fatigue = min(1.0, self.fatigue + walk_fatigue)
             fatigue_arrival = self.fatigue
             wait = self._wait_minutes(j, self._occupancy(self.t + walk)[j])
             dwell = self.g.sample_dwell(j, self.rng, self.limited)
@@ -201,7 +205,7 @@ class MuseumEnv(gym.Env):
             reward -= c.w_wait * math.tanh(wait / c.wait_tau)
             reward -= c.move_cost_per_min * walk * (0.5 + fatigue_arrival)
             self.t += walk + wait + dwell
-            self.fatigue = min(1.0, self.fatigue + c.fatigue_per_dwell_min * dwell)
+            self.fatigue = min(1.0, self.fatigue + c.fatigue_per_dwell_min * dwell * self.fatigue_mult)
             self.visited[j] = 1.0
             self.pos = j
             if self.budget - self.t < self._exit_minutes_estimate(j):
@@ -211,7 +215,12 @@ class MuseumEnv(gym.Env):
         if truncated and self.pos != self.hall:
             reward -= c.stranded_penalty                                     # time ran out far from the exit
         self.ret += reward
-        info = {"action_mask": self.action_masks()}
+        info = {
+            "action_mask": self.action_masks(),
+            "complied": complied,
+            "executed_action": executed_action,
+            "visitor_type": self.visitor_type,
+        }
         if terminated or truncated:
             info["episode"] = self._summary()
         return self._obs(), float(reward), terminated, truncated, info

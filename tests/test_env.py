@@ -1,15 +1,19 @@
 import numpy as np
 
+from gemrl.config import VISITOR_TYPES, load_env_config
 from gemrl.envs.museum_env import MuseumEnv
 
 
 def test_reset_returns_valid_observation():
     env = MuseumEnv()
     obs, info = env.reset(seed=0)
+    assert obs.shape == (4 * env.n + 8,)
     assert obs.shape == env.observation_space.shape
     assert np.isfinite(obs).all()
     assert env.observation_space.contains(obs)
     assert info["action_mask"].shape == (env.action_space.n,)
+    assert info["visitor_type"] in VISITOR_TYPES
+    assert np.isclose(obs[-len(VISITOR_TYPES):].sum(), 1.0)
 
 
 def test_episode_always_ends():
@@ -102,13 +106,41 @@ def test_observations_stay_inside_the_space_and_rewards_are_finite():
             done = terminated or truncated
 
 
-def test_tutankhamun_waits_are_longer_at_peak_than_in_the_afternoon_lull():
+def test_tour_groups_create_morning_surge_and_midday_lull():
     env = MuseumEnv()
     env.reset(seed=6)
     env._node_noise[:] = 0.0
+    assert env.crowd.n_tour_groups > 0
+    assert env.crowd.total_tour_visitors > 0
+
     tut = env.g.index_of("tutankhamun_a")
     env.arrival = 0.0
-    peak = env._wait_minutes(tut, env._occupancy(75.0)[tut])
-    env.arrival = 0.0
-    lull = env._wait_minutes(tut, env._occupancy(180.0)[tut])
-    assert peak > 2 * lull
+    early = env._wait_minutes(tut, env._occupancy(15.0)[tut])
+    morning_wave = env._wait_minutes(tut, env._occupancy(115.0)[tut])
+    lull = env._wait_minutes(tut, env._occupancy(225.0)[tut])
+    assert morning_wave > early
+    assert morning_wave > lull
+
+
+def test_low_compliance_causes_deviations_while_staying_valid():
+    env = MuseumEnv()
+    deviations = 0
+    for seed in range(25):
+        _, info = env.reset(seed=seed, options={"compliance": 0.0})
+        valid_halls = [j for j in range(env.n) if info["action_mask"][j]]
+        chosen = valid_halls[0]
+        _, _, _, _, step_info = env.step(chosen)
+        if not step_info["complied"]:
+            deviations += 1
+            assert step_info["executed_action"] in valid_halls
+            assert step_info["executed_action"] != chosen
+    assert deviations == 25
+
+
+def test_scenario_override_switches_opening_window_and_heat():
+    cfg = load_env_config(scenario="ramadan")
+    assert cfg.opening_window == 420.0
+    env = MuseumEnv()
+    _, info = env.reset(seed=7, options={"scenario": "low_season"})
+    assert info["scenario"] == "low_season"
+    assert env._ep_cfg.outdoor_fatigue_factor > 2.0
