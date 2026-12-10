@@ -87,7 +87,6 @@ python scripts/budget_and_surge_analysis.py
   * `05_phase2_assumptions.md` — Phase 2 assumptions (B1–B18).
   * `06_phase2_report.md` — Phase 2 report.
   * `07_robustness_analyses.md` — Extra baselines, robustness checks and analyses.
-  * `mentor_feedback/` — Mentor feedback on the proposal.
 * `results/` — Phase 1 tables and figures. `results_phase2/` — Phase 2 tables, figures, training histories and trained checkpoints.
 
 ---
