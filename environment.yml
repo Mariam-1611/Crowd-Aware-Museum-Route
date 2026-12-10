@@ -1,0 +1,19 @@
+name: gem-rl
+channels:
+  - defaults
+dependencies:
+  - python=3.11
+  - numpy
+  - pandas
+  - scipy
+  - matplotlib
+  - networkx
+  - pyyaml
+  - pytest
+  - jupyter
+  - ipykernel
+  - pip
+  - pip:
+      - gymnasium
+      - stable-baselines3
+      - torch

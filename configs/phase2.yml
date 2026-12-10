@@ -1,0 +1,30 @@
+# Phase 2: multi-visitor simultaneous routing (mentor sections 8, 9.5, 9.7, 10, 12).
+# Phase 1 configs (graph / visitors / crowd / reward) are reused UNCHANGED.
+# Every number here has a row in docs/05_phase2_assumptions.md.
+
+# Daily volume stages: start at the validated Phase 1 load and scale up (mentor section 10).
+load_stages: [5000, 9500, 14000, 19000]
+reference_daily_visitors: 19000          # used to normalise the "load" feature in the observation
+
+# App usage
+adoption: 0.30                            # share of INDEPENDENT visitors who open the QR web app
+adoption_train_range: [0.10, 0.50]        # sampled per training day so one policy covers several adoption levels
+compliance: 0.30                          # mentor section 12: realistic initial deployment 20-30 %
+compliance_train_range: [0.20, 1.00]      # sampled per training day; compliance is part of the observation
+
+# Each simulated app agent stands for `agent_scale` real app users (keeps one simulated day ~1-2 s on CPU).
+agent_scale: 10
+
+# Mean-field crowd signal (mentor section 9.5): exponentially decayed count of recent recommendations per hall.
+routed_half_life_min: 15.0
+
+# Timed entry: app users arrive inside their booked hourly slot (mentor section 5).
+arrival_jitter_min: 15.0
+
+# Occupancy threshold used for the system-level "overcrowded node-minutes" metric.
+overcrowded_threshold: 0.90
+metric_sample_every_min: 5.0
+
+# Multiplies every hall capacity from configs/crowd.yml (1.0 = Phase 1 capacities).
+# Experiment E10 in scripts/phase2_sweeps.py tests x1.5 and x2.
+capacity_scale: 1.0

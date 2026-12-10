@@ -1,0 +1,54 @@
+# Visitor parameters for the Phase 1 GEM simulator.
+# Every number is documented in docs/02_assumptions.md.
+
+budget_range: [60.0, 180.0]                  # total visit time in minutes (mentor section 7)
+compliance: 1.0                              # default 1.0 for RL sanity checks; mentor baseline 0.20-0.30 (swept in E5)
+
+tutankhamun_priority_prob: 0.85              # mentor section 5: 80-90% prioritize Tutankhamun
+tutankhamun_interest_range: [0.8, 1.0]
+base_interest_range: [0.1, 1.0]
+
+limited_mobility:
+  p_default: 0.10                            # [placeholder] fallback probability
+  walk_multiplier: 1.30                      # [placeholder] extra transit time for limited mobility
+
+# Mentor section 9.5: visitor types (solo / couple / family / elderly)
+visitor_types:
+  solo:
+    share: 0.25
+    walk_multiplier: 0.95
+    fatigue_multiplier: 0.90
+    p_limited_mobility: 0.03
+    interest_boost:
+      khufu_ships: 1.15
+      childrens_museum: 0.25
+  couple:
+    share: 0.30
+    walk_multiplier: 1.00
+    fatigue_multiplier: 1.00
+    p_limited_mobility: 0.05
+    interest_boost:
+      childrens_museum: 0.30
+  family:
+    share: 0.30
+    walk_multiplier: 1.10
+    fatigue_multiplier: 1.10
+    p_limited_mobility: 0.12                 # includes families with strollers (mentor section 11)
+    interest_boost:
+      childrens_museum: 1.60
+  elderly:
+    share: 0.15
+    walk_multiplier: 1.25
+    fatigue_multiplier: 1.30
+    p_limited_mobility: 0.30
+    interest_boost:
+      khufu_ships: 0.70
+      childrens_museum: 0.30
+
+fatigue:
+  per_walk_min: 0.004
+  per_dwell_min: 0.001
+  outdoor_factor: 1.5
+  rest_minutes: [15.0, 20.0]                 # mentor section 9.6: 15-20 min rest
+  rest_fatigue_drop: 0.35
+  max_rests: 2

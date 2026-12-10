@@ -1,0 +1,3 @@
+# Override the repository-wide "*.pt" rule so trained Phase 2 checkpoints are pushed to GitHub
+# (scripts/phase2_eval.py and phase2_sweeps.py need them; they are small, ~70 KB each).
+!*.pt

@@ -1,0 +1,14 @@
+# Reward function weights and penalties for the Phase 1 GEM simulator.
+# All terms are scaled roughly to [-1, 1] per step (mentor section 9.1).
+
+w_enjoyment: 1.0
+w_wait: 0.5
+wait_tau: 30.0                               # tanh(wait / tau) saturation scale in minutes (mentor section 9.1)
+move_cost_per_min: 0.01
+revisit_factor: 0.3                          # multiplier for second visit to a Tutankhamun hall (mentor section 9.6)
+illegal_penalty: -0.1
+min_viable_visit: 15.0                       # minutes needed for a meaningful gallery visit (mentor section 9.3)
+exit_bonus: 0.3                              # graceful exit when remaining time < min_viable_visit
+early_exit_penalty: 0.2                      # scaled by unused fraction of budget
+cannot_return_penalty: 0.3                   # applied if remaining time < estimated return transit to Grand Hall
+stranded_penalty: 1.0                        # applied if truncated away from Grand Hall (0.5x if exited late)
