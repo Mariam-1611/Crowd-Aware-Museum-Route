@@ -14,14 +14,14 @@ A CPU-only Docker image with pinned dependencies, saved model weights, code, and
 
 ```powershell
 # Build locally
-docker build -t <your-dockerhub-user>/dsai402-2627-<team-name>:final .
+docker build -t mariam1611/dsai402-2627-crowd-aware-museum-route:final .
 
 # Run default deterministic evaluation (CPU-only, loads saved checkpoints)
-docker run --rm <your-dockerhub-user>/dsai402-2627-<team-name>:final
+docker run --rm mariam1611/dsai402-2627-crowd-aware-museum-route:final
 
 # Push to private Docker Hub repository
 docker login
-docker push <your-dockerhub-user>/dsai402-2627-<team-name>:final
+docker push mariam1611/dsai402-2627-crowd-aware-museum-route:final
 ```
 
 ---
