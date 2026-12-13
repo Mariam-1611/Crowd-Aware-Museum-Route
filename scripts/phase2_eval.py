@@ -1,6 +1,6 @@
-"""Phase 2 main evaluation: shared policies vs Phase 1 DQN (transfer) vs the 5 baselines,
+"""Phase 2 main evaluation: shared policies vs Phase 1 DQN (transfer) vs baselines,
 at every load stage (5,000 -> 19,000/day) and at realistic (0.30) and full (1.00) compliance.
-10 seeds x 2 simulated days each, Welch's t-test and Mann-Whitney U vs shared DQN.
+10 seeds x 2 simulated days each, paired t-test and Wilcoxon signed-rank (Holm-corrected) vs shared DQN.
 
     python scripts/phase2_eval.py
 """
@@ -24,9 +24,10 @@ import numpy as np
 from gemrl.phase2.config import load_phase2_config
 from gemrl.phase2.evaluation import evaluate_method, markdown_table
 
-METHODS = ["shared_dqn", "shared_ppo", "phase1_dqn", "forecast_orienteering", "orienteering", "shortest_path",
-           "most_popular", "shortest_wait", "random"]
-COLORS = {"forecast_orienteering": "#e377c2", "shared_dqn": "#1f77b4", "shared_ppo": "#17becf", "phase1_dqn": "#9467bd", "orienteering": "#d62728",
+METHODS = ["shared_dqn", "shared_ppo", "phase1_dqn", "forecast_orienteering", "orienteering",
+           "interests_only", "shortest_path", "most_popular", "shortest_wait", "random"]
+COLORS = {"forecast_orienteering": "#e377c2", "shared_dqn": "#1f77b4", "shared_ppo": "#17becf",
+          "phase1_dqn": "#9467bd", "orienteering": "#d62728", "interests_only": "#bcbd22",
           "shortest_path": "#2ca02c", "most_popular": "#ff7f0e", "shortest_wait": "#8c564b", "random": "#7f7f7f"}
 
 

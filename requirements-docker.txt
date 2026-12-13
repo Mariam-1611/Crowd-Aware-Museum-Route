@@ -1,0 +1,10 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.15.0+cpu
+numpy==2.4.6
+scipy==1.17.1
+matplotlib==3.11.2
+networkx==3.6.1
+PyYAML==6.0.3
+gymnasium==1.4.0
+pandas==3.1.0
+pytest==9.1.1

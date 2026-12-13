@@ -237,16 +237,25 @@ class MultiVisitorMuseumEnv:
         self._iv_end[self._n_iv] = end
         self._n_iv += 1
 
-    def _routed_at(self, t_abs: float) -> np.ndarray:
+    def _advance_routed(self, t_abs: float) -> np.ndarray:
         dt = max(t_abs - self._routed_t, 0.0)
-        self._routed *= math.exp(-self._decay_rate * dt)
-        self._routed_t = max(self._routed_t, t_abs)
+        if dt > 0.0:
+            self._routed *= math.exp(-self._decay_rate * dt)
+            self._routed_t = t_abs
         return self._routed
+
+    def _routed_at(self, t_abs: float) -> np.ndarray:
+        """Read-only decayed routed counts at `t_abs` (never mutates `_routed_t`)."""
+        dt = max(t_abs - self._routed_t, 0.0)
+        return self._routed * math.exp(-self._decay_rate * dt)
 
     # ------------------------------------------------------------ observation
     def _obs(self, a: AppVisitor) -> np.ndarray:
         t_abs = a.arrival + a.t
-        occ = self.occupancy_at(t_abs)
+        t_obs = max(t_abs - self.delay_min, 0.0) if self.delay_min > 0.0 else t_abs
+        occ = self.occupancy_at(t_obs)
+        if self.obs_noise_sd > 0.0:
+            occ = np.clip(occ + self.rng.normal(0.0, self.obs_noise_sd, self.n), 0.0, 1.0)
         tod = min(t_abs / self._ep_cfg.opening_window, 1.0)
         vtype_oh = np.eye(len(VISITOR_TYPES))[a.visitor_type_idx]
         routed = self._routed_at(t_abs) / self.crowd.capacities
@@ -281,6 +290,10 @@ class MultiVisitorMuseumEnv:
         self.daily_visitors = int(options.get("daily_visitors") or ep_cfg.daily_visitors)
         self.adoption = float(options.get("adoption", self.p2.adoption))
         self.compliance = float(options.get("compliance", self.p2.compliance))
+        self.delay_min = float(options.get("delay_min", 0.0))
+        self.obs_noise_sd = float(options.get("obs_noise_sd", options.get("noise_sd", 0.0)))
+        if self.delay_min < 0.0 or self.obs_noise_sd < 0.0:
+            raise ValueError("delay_min and obs_noise_sd must be non-negative")
         k = self.p2.agent_scale
 
         # Split the day: tour groups / independent non-app (background) / independent app users.
@@ -359,7 +372,7 @@ class MultiVisitorMuseumEnv:
         a.n_decisions += 1
 
         if action < self.n and mask[action]:
-            self._routed_at(a.arrival + a.t)
+            self._advance_routed(a.arrival + a.t)
             self._routed[action] += self.p2.agent_scale          # the system only knows what it recommended
 
         if not mask[action]:

@@ -62,14 +62,38 @@ class Phase1Transfer:
         return self.agent.select_action(obs[: self.d], info, env, epsilon=epsilon)
 
 
+ABLATION_MODES = ("full", "no_routed", "no_crowd", "no_personalization")
+
+
+def make_obs_mask(n_nodes: int, mode: str) -> np.ndarray:
+    """Binary mask over the 5n + 11 Phase 2 observation vector for E2 ablations."""
+    mask = np.ones(5 * n_nodes + 11, dtype=np.float32)
+    if mode == "full":
+        return mask
+    if mode == "no_routed":
+        mask[4 * n_nodes + 8: 5 * n_nodes + 8] = 0.0
+        return mask
+    if mode == "no_crowd":
+        mask[3 * n_nodes: 4 * n_nodes] = 0.0
+        mask[4 * n_nodes + 8: 5 * n_nodes + 8] = 0.0
+        return mask
+    if mode == "no_personalization":
+        mask[2 * n_nodes: 3 * n_nodes] = 0.0
+        return mask
+    raise ValueError(f"Unknown ablation mode {mode!r}; expected one of {ABLATION_MODES}")
+
+
 class SharedDQNPolicy:
     name = "shared_dqn"
 
-    def __init__(self, agent: DoubleDQNAgent):
+    def __init__(self, agent: DoubleDQNAgent, obs_mask: np.ndarray | None = None, name: str = "shared_dqn"):
         self.agent = agent
+        self.obs_mask = obs_mask
+        self.name = name
 
     def select_action(self, obs, info, env=None, rng=None, epsilon: float = 0.0) -> int:
-        return self.agent.select_action(obs, info, env, epsilon=epsilon)
+        x = obs * self.obs_mask if self.obs_mask is not None else obs
+        return self.agent.select_action(x, info, env, epsilon=epsilon)
 
 
 # ---------------------------------------------------------------- shared DQN
@@ -82,6 +106,8 @@ def train_shared_dqn(
     eval_fn: Callable | None = None,
     scenario: str | None = None,
     log: Callable[[str], None] | None = None,
+    obs_mask: np.ndarray | None = None,
+    policy_name: str = "shared_dqn",
 ) -> tuple[DoubleDQNAgent, list[dict]]:
     cfg = config or DQNConfig()
     env = env_fn()
@@ -95,7 +121,8 @@ def train_shared_dqn(
         progress = day / max(n_days, 1)
         eps = cfg.eps_start + min(day / decay_days, 1.0) * (cfg.eps_end - cfg.eps_start)
         opts = sample_day_options(env, rng, progress, scenario)
-        aid, obs, info = env.reset(seed=seed * 100_000 + day, options=opts)
+        aid, raw_obs, info = env.reset(seed=seed * 100_000 + day, options=opts)
+        obs = raw_obs * obs_mask if obs_mask is not None else raw_obs
         pending: dict[int, tuple[np.ndarray, int, float]] = {}
         day_ret = []
         while True:
@@ -106,7 +133,8 @@ def train_shared_dqn(
             out = env.step(action)
             decisions += 1
             if out["agent_done"]:
-                agent.buffer.add(obs, action, out["reward"], out["final_obs"], out["terminated"], out["final_mask"])
+                f_obs = out["final_obs"] * obs_mask if obs_mask is not None else out["final_obs"]
+                agent.buffer.add(obs, action, out["reward"], f_obs, True, out["final_mask"])
                 day_ret.append(out["episode"]["return"])
             else:
                 pending[aid] = (obs, action, out["reward"])
@@ -114,10 +142,11 @@ def train_shared_dqn(
                 agent.update()
             if out["day_done"]:
                 break
-            aid, obs, info = out["next"]
+            aid, raw_next, info = out["next"]
+            obs = raw_next * obs_mask if obs_mask is not None else raw_next
 
         if eval_fn is not None and ((day + 1) % eval_every_days == 0 or day == n_days - 1):
-            m = eval_fn(SharedDQNPolicy(agent))
+            m = eval_fn(SharedDQNPolicy(agent, obs_mask=obs_mask, name=policy_name))
             m.update({"day": day + 1, "decisions": decisions, "epsilon": eps,
                       "train_load": opts["daily_visitors"], "train_return": float(np.mean(day_ret))})
             history.append(m)
@@ -273,7 +302,7 @@ def train_shared_ppo(
             decisions += 1
             trajs.setdefault(aid, []).append({"obs": obs, "mask": info["action_mask"], "a": a, "lp": lp, "v": v, "r": out["reward"]})
             if out["agent_done"]:
-                last_v = 0.0 if out["terminated"] else agent.value(out["final_obs"], out["final_mask"])
+                last_v = 0.0
                 tr = trajs.pop(aid)
                 adv, ret = _gae(tr, last_v, c.gamma, c.gae_lambda)
                 for t, ad, rt in zip(tr, adv, ret):

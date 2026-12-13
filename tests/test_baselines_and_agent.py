@@ -12,6 +12,7 @@ def test_all_five_baselines_pick_valid_actions_and_finish_episodes():
     assert set(ALL_BASELINES.keys()) == {
         "random",
         "most_popular",
+        "interests_only",
         "shortest_wait",
         "shortest_path",
         "orienteering",

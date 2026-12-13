@@ -30,7 +30,7 @@ from gemrl.envs.museum_env import MuseumEnv
 from gemrl.phase2.evaluation import holm, paired_tests
 from gemrl.phase2.forecast_baseline import ForecastOrienteeringPolicy
 
-METHODS = ["dqn", "forecast_orienteering", "orienteering", "shortest_path", "most_popular", "shortest_wait", "random"]
+METHODS = ["dqn", "forecast_orienteering", "orienteering", "interests_only", "shortest_path", "most_popular", "shortest_wait", "random"]
 
 
 def parse_args():

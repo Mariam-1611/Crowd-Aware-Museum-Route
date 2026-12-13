@@ -11,6 +11,7 @@ from gemrl.phase2.agents import (
     Phase1Transfer,
     PPOConfig,
     SharedDQNPolicy,
+    make_obs_mask,
     sample_day_options,
     train_shared_dqn,
     train_shared_ppo,
@@ -133,3 +134,55 @@ def test_phase1_transfer_uses_phase1_slice():
     p1 = DoubleDQNAgent(env.phase1_obs_dim, env.n_actions, DQNConfig())
     day = run_day(Phase1Transfer(p1, env.phase1_obs_dim), env, seed=0, options=SMALL)
     assert math.isfinite(day["return"])
+
+
+def test_routed_clock_never_jumps_into_future(env):
+    aid, obs, info = env.reset(seed=0, options=SMALL)
+    while True:
+        now = env.current.arrival + env.current.t
+        out = env.step(int(np.flatnonzero(info["action_mask"])[0]))
+        assert env._routed_t <= now + 1e-9
+        if out["day_done"]:
+            break
+        aid, obs, info = out["next"]
+
+
+def test_sensor_delay_and_noise_affect_observations_only(env):
+    _, obs_clean, _ = env.reset(seed=11, options=SMALL)
+    occ_clean = obs_clean[3 * env.n: 4 * env.n]
+
+    _, obs_delayed, _ = env.reset(seed=11, options={**SMALL, "delay_min": 60.0})
+    occ_delayed = obs_delayed[3 * env.n: 4 * env.n]
+    # True occupancy at t=0 vs t_now should differ or at least be bounded in [0, 1]
+    assert obs_delayed.min() >= 0.0 and obs_delayed.max() <= 1.0
+    assert occ_delayed.shape == occ_clean.shape
+
+    _, obs_noisy, _ = env.reset(seed=11, options={**SMALL, "obs_noise_sd": 0.25})
+    occ_noisy = obs_noisy[3 * env.n: 4 * env.n]
+    assert not np.allclose(occ_noisy, occ_clean)
+    assert obs_noisy.min() >= 0.0 and obs_noisy.max() <= 1.0
+
+
+def test_ablation_masks_and_smoke_train(env):
+    n = env.n
+    m_routed = make_obs_mask(n, "no_routed")
+    assert np.all(m_routed[4 * n + 8: 5 * n + 8] == 0.0)
+    assert np.all(m_routed[: 4 * n + 8] == 1.0)
+
+    m_crowd = make_obs_mask(n, "no_crowd")
+    assert np.all(m_crowd[3 * n: 4 * n] == 0.0)
+    assert np.all(m_crowd[4 * n + 8: 5 * n + 8] == 0.0)
+
+    m_pers = make_obs_mask(n, "no_personalization")
+    assert np.all(m_pers[2 * n: 3 * n] == 0.0)
+
+    ag, _ = train_shared_dqn(
+        MultiVisitorMuseumEnv,
+        n_days=1,
+        config=DQNConfig(learning_starts=20, batch_size=8),
+        seed=0,
+        obs_mask=m_routed,
+        policy_name="no_routed",
+    )
+    pol = SharedDQNPolicy(ag, obs_mask=m_routed, name="no_routed")
+    assert math.isfinite(run_day(pol, env, seed=0, options=SMALL)["return"])

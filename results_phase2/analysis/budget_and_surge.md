@@ -38,12 +38,12 @@ Collision-rate Wilcoxon p vs `dqn` (Holm): forecast_orienteering 0.02, orienteer
 
 | Method | short (60-90 min) | medium (90-120 min) | long (120-180 min) |
 |---|---:|---:|---:|
-| shared_dqn | 0.184 ± 0.047 | 0.577 ± 0.058 | 0.722 ± 0.034 |
-| shared_ppo | -0.066 ± 0.059 (p=0.0098) | 0.389 ± 0.070 (p=0.0098) | 0.564 ± 0.044 (p=0.0098) |
-| phase1_dqn | 0.151 ± 0.102 (p=1) | 0.356 ± 0.063 (p=0.0098) | 0.521 ± 0.068 (p=0.0098) |
-| forecast_orienteering | 0.210 ± 0.060 (p=1) | 0.455 ± 0.094 (p=0.0098) | 0.552 ± 0.036 (p=0.0098) |
-| orienteering | 0.193 ± 0.042 (p=1) | 0.404 ± 0.052 (p=0.0098) | 0.469 ± 0.060 (p=0.0098) |
-| most_popular | 0.143 ± 0.044 (p=0.52) | 0.171 ± 0.064 (p=0.0098) | 0.110 ± 0.036 (p=0.0098) |
+| shared_dqn | 0.253 ± 0.071 | 0.624 ± 0.060 | 0.764 ± 0.037 |
+| shared_ppo | -0.029 ± 0.052 (p=0.0098) | 0.417 ± 0.055 (p=0.0098) | 0.561 ± 0.068 (p=0.0098) |
+| phase1_dqn | 0.151 ± 0.102 (p=0.0098) | 0.356 ± 0.063 (p=0.0098) | 0.521 ± 0.068 (p=0.0098) |
+| forecast_orienteering | 0.210 ± 0.060 (p=0.19) | 0.455 ± 0.094 (p=0.0098) | 0.552 ± 0.036 (p=0.0098) |
+| orienteering | 0.193 ± 0.042 (p=0.13) | 0.404 ± 0.052 (p=0.0098) | 0.469 ± 0.060 (p=0.0098) |
+| most_popular | 0.143 ± 0.044 (p=0.0098) | 0.171 ± 0.064 (p=0.0098) | 0.110 ± 0.036 (p=0.0098) |
 
 Visitors per seed in each bucket: short ≈ 94, medium ≈ 95, long ≈ 179.
 
@@ -51,14 +51,14 @@ Visitors per seed in each bucket: short ≈ 94, medium ≈ 95, long ≈ 179.
 
 | Method | Hall visits during a tour group | Tutankhamun visits during a tour group | Wait when a tour group is inside (min) | Wait otherwise (min) | Hall visits per visitor |
 |---|---:|---:|---:|---:|---:|
-| shared_dqn | 38.6 ± 3.1 % | 31.9 ± 14.6 % | 12.4 ± 1.2 | 4.0 ± 0.8 | 1.34 ± 0.05 |
-| shared_ppo | 37.6 ± 6.4 % | 52.0 ± 9.0 % | 16.6 ± 2.9 | 4.4 ± 1.1 | 1.02 ± 0.12 |
+| shared_dqn | 37.6 ± 4.7 % | 35.0 ± 13.3 % | 11.9 ± 1.1 | 3.6 ± 0.7 | 1.34 ± 0.07 |
+| shared_ppo | 32.7 ± 5.1 % | 40.4 ± 19.8 % | 14.4 ± 2.1 | 4.8 ± 1.4 | 1.05 ± 0.11 |
 | phase1_dqn | 42.8 ± 5.4 % | 42.4 ± 12.0 % | 14.7 ± 2.8 | 5.1 ± 1.4 | 1.37 ± 0.16 |
 | forecast_orienteering | 43.7 ± 2.5 % | 57.3 ± 10.0 % | 12.9 ± 0.7 | 4.1 ± 0.6 | 1.65 ± 0.05 |
 | orienteering | 47.7 ± 1.9 % | 54.6 ± 5.3 % | 15.2 ± 0.8 | 4.7 ± 0.8 | 1.57 ± 0.04 |
 | most_popular | 64.1 ± 1.9 % | 73.6 ± 2.9 % | 26.2 ± 1.3 | 7.5 ± 0.8 | 1.31 ± 0.03 |
 
-Collision-rate Wilcoxon p vs `shared_dqn` (Holm): shared_ppo 0.7, phase1_dqn 0.074, forecast_orienteering 0.0098, orienteering 0.0098, most_popular 0.0098.
+Collision-rate Wilcoxon p vs `shared_dqn` (Holm): shared_ppo 0.0098, phase1_dqn 0.0098, forecast_orienteering 0.0098, orienteering 0.0098, most_popular 0.0098.
 
 ## Phase 2 (19,000 visitors/day, compliance 0.3, 1 day per seed)
 
@@ -68,8 +68,8 @@ Collision-rate Wilcoxon p vs `shared_dqn` (Holm): shared_ppo 0.7, phase1_dqn 0.0
 
 | Method | short (60-90 min) | medium (90-120 min) | long (120-180 min) |
 |---|---:|---:|---:|
-| shared_dqn | -0.106 ± 0.041 | 0.171 ± 0.070 | 0.218 ± 0.031 |
-| shared_ppo | -0.205 ± 0.092 (p=0.0098) | 0.088 ± 0.070 (p=0.064) | 0.173 ± 0.047 (p=0.064) |
+| shared_dqn | -0.100 ± 0.038 | 0.152 ± 0.059 | 0.211 ± 0.029 |
+| shared_ppo | -0.173 ± 0.108 (p=0.037) | 0.107 ± 0.049 (p=0.11) | 0.189 ± 0.040 (p=0.32) |
 | phase1_dqn | -0.526 ± 0.080 (p=0.0098) | -0.070 ± 0.091 (p=0.0098) | -0.167 ± 0.098 (p=0.0098) |
 | forecast_orienteering | -0.538 ± 0.095 (p=0.0098) | -0.091 ± 0.055 (p=0.0098) | -0.332 ± 0.084 (p=0.0098) |
 | orienteering | -0.562 ± 0.038 (p=0.0098) | -0.061 ± 0.051 (p=0.0098) | -0.311 ± 0.044 (p=0.0098) |
@@ -81,11 +81,11 @@ Visitors per seed in each bucket: short ≈ 94, medium ≈ 95, long ≈ 179.
 
 | Method | Hall visits during a tour group | Tutankhamun visits during a tour group | Wait when a tour group is inside (min) | Wait otherwise (min) | Hall visits per visitor |
 |---|---:|---:|---:|---:|---:|
-| shared_dqn | 33.2 ± 3.9 % | 80.5 ± 4.0 % | 20.7 ± 1.4 | 8.0 ± 0.7 | 0.83 ± 0.05 |
-| shared_ppo | 36.8 ± 4.9 % | 79.2 ± 6.7 % | 23.4 ± 1.5 | 7.7 ± 0.7 | 0.91 ± 0.09 |
+| shared_dqn | 32.2 ± 6.3 % | 76.0 ± 6.1 % | 20.6 ± 1.6 | 8.2 ± 0.9 | 0.83 ± 0.04 |
+| shared_ppo | 36.5 ± 3.1 % | 80.5 ± 6.0 % | 22.7 ± 1.3 | 7.5 ± 0.9 | 0.92 ± 0.08 |
 | phase1_dqn | 39.1 ± 3.0 % | 82.1 ± 3.6 % | 23.7 ± 1.3 | 9.4 ± 0.7 | 1.22 ± 0.07 |
 | forecast_orienteering | 41.0 ± 3.9 % | 83.5 ± 4.3 % | 24.3 ± 1.5 | 9.8 ± 0.3 | 1.35 ± 0.02 |
 | orienteering | 39.4 ± 2.8 % | 85.0 ± 3.6 % | 23.5 ± 1.4 | 9.9 ± 0.3 | 1.33 ± 0.02 |
 | most_popular | 42.1 ± 3.7 % | 84.5 ± 4.1 % | 24.6 ± 1.2 | 10.0 ± 0.5 | 1.34 ± 0.03 |
 
-Collision-rate Wilcoxon p vs `shared_dqn` (Holm): shared_ppo 0.049, phase1_dqn 0.0098, forecast_orienteering 0.0098, orienteering 0.0098, most_popular 0.0098.
+Collision-rate Wilcoxon p vs `shared_dqn` (Holm): shared_ppo 0.014, phase1_dqn 0.0098, forecast_orienteering 0.0098, orienteering 0.0098, most_popular 0.0098.

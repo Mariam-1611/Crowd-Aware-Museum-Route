@@ -92,7 +92,7 @@ Evaluated across **10 seeds × 50 episodes/seed (`500` episodes per method)** un
 ![Phase 1 Baseline Comparison](../results/figures/baseline_comparison.png)
 
 **Key takeaways:**
-* **DQN vs. Static Orienteering:** Static orienteering visits slightly more top-3 halls (`44.9%` vs `38.5%`) because it greedily targets high-interest halls using current snapshot waits, but it gets caught in arriving tour-group surges (`9.7` min wait vs `5.3` min for DQN) and runs `3.2x` slower (`0.484` vs `0.149` ms/step). Double-DQN anticipates time-of-day surge patterns and exits cleanly (`97.4%`), yielding a statistically significant gain in overall return ($p = 0.0137$).
+* **DQN vs. Static Orienteering:** Static orienteering visits slightly more top-3 halls (`44.9%` vs `38.5%`) because it greedily targets high-interest halls using current snapshot waits, but it gets caught in arriving tour-group surges (`9.7` min wait vs `5.3` min for DQN) and runs `3.2x` slower (`0.484` vs `0.149` ms/step). Double-DQN anticipates time-of-day surge patterns and exits cleanly (`97.4%`), yielding a gain under unpaired Welch/Mann-Whitney tests ($p = 0.0137$), though under paired Holm-corrected tests in `docs/07_robustness_analyses.md` (Section 1.1) the single-visitor difference vs. `orienteering` is not significant ($p = 0.096$) and `forecast_orienteering` edges ahead (`1.091`).
 * **DQN vs. Greedy Heuristics:** `most_popular` suffers `15.7` min average wait in Tutankhamun crowds; `shortest_wait` avoids crowds (`1.9` min) by skipping popular halls (`15.0%` top-3); `shortest_path` hits nearby halls (`2.26` halls seen) with low personalization (`20.1%` top-3).
 
 ### 3.6 Experiment E5: Compliance Degradation Sweep (`scripts/sweep_compliance.py`)

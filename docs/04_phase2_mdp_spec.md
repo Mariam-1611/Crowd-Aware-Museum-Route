@@ -62,8 +62,9 @@ We did not add a separate "spread the crowd" bonus. Crowding already shows up in
 
 ## 7. Learning
 
-* **Shared Double-DQN** (`gemrl.agents.dqn.DoubleDQNAgent`, unchanged Phase 1 class, γ = 0.96, (128, 128) MLP). Transitions are stitched per visitor: the next state of visitor *i* is their own next decision, which can come after many other visitors' decisions. ε decays over the first 60 % of days.
+* **Shared Double-DQN** (`gemrl.agents.dqn.DoubleDQNAgent`, unchanged Phase 1 class, γ = 0.96, (128, 128) MLP). Transitions are stitched per visitor: the next state of visitor *i* is their own next decision, which can come after many other visitors' decisions (`agent_done` terminates both exits and budget timeouts cleanly without future bootstrapping). ε decays over the first 60 % of days.
 * **Shared masked PPO** (comparison / fallback, mentor 9): GAE (λ = 0.95), clip 0.2, lr 1e-3, 8 epochs, minibatch 64, one update per simulated day.
+* **Sensor noise & delay support (`E4`):** `MultiVisitorMuseumEnv.reset(..., options={"obs_noise_sd": ..., "delay_min": ...})` perturbs/lags observed occupancy in `_obs()` while physical queue waits in `step()` still reflect the true crowd.
 * **Non-stationarity handling** (mentor 9.7): (1) mean-field routed signal in the state, (2) Double-DQN target network, (3) load curriculum from 5,000 to 19,000/day so the simulator is validated at low load first, (4) compliance and adoption randomised so one policy handles realistic deployment uncertainty.
 * 150 simulated days per seed (~90k decisions), 10 seeds.
 

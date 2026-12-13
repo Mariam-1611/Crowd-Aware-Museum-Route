@@ -1,6 +1,7 @@
 from gemrl.baselines.policies import (
     ALL_BASELINES,
     BasePolicy,
+    InterestsOnlyPolicy,
     MostPopularPolicy,
     OrienteeringPolicy,
     RandomPolicy,
@@ -11,6 +12,7 @@ from gemrl.baselines.policies import (
 __all__ = [
     "ALL_BASELINES",
     "BasePolicy",
+    "InterestsOnlyPolicy",
     "MostPopularPolicy",
     "OrienteeringPolicy",
     "RandomPolicy",

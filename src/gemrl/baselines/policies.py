@@ -189,9 +189,34 @@ class OrienteeringPolicy(BasePolicy):
         return _move_toward(best_next_target, info["action_mask"], env)
 
 
+class InterestsOnlyPolicy(BasePolicy):
+    """Greedy by visitor interest match, ignoring crowd waits (Proposal baseline / H2)."""
+
+    name = "interests_only"
+
+    def select_action(self, obs: np.ndarray, info: dict, env: MuseumEnv, rng: np.random.Generator) -> int:
+        dwell = _expected_dwell(env)
+        remaining = env.budget - env.t
+        sp = env._sp * env.walk_mult
+        targets = []
+        for j in range(env.n):
+            if not env._visitable[j] or env.visited[j]:
+                continue
+            crosses = (env._needs_stairs[env.pos] != env._needs_stairs[j]) and (env.pos != env.stairs)
+            transit = float(sp[env.pos, j]) + (dwell[env.stairs] if crosses else 0.0)
+            exit_cost = float(sp[j, env.hall]) + (dwell[env.stairs] if env._needs_stairs[j] else 0.0)
+            if transit + dwell[j] + exit_cost <= remaining:
+                targets.append(j)
+        if not targets:
+            return env.exit_action
+        target = max(targets, key=lambda j: float(env.interest[j]) + 1e-6 * float(rng.random()))
+        return _move_toward(target, info["action_mask"], env)
+
+
 ALL_BASELINES: dict[str, BasePolicy] = {
     "random": RandomPolicy(),
     "most_popular": MostPopularPolicy(),
+    "interests_only": InterestsOnlyPolicy(),
     "shortest_wait": ShortestWaitPolicy(),
     "shortest_path": ShortestPathPolicy(),
     "orienteering": OrienteeringPolicy(),

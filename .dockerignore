@@ -1,0 +1,12 @@
+.git
+.gitignore
+.pytest_cache
+.vscode
+__pycache__
+*.pyc
+*.pyo
+.ipynb_checkpoints
+src/*.egg-info
+docs/mentor_feedback
+notebooks
+results_phase2/ppo_sweep

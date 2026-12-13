@@ -25,9 +25,14 @@ Continues `docs/02_assumptions.md` (A1–A20 are unchanged and still apply). Sam
 | B17 | PPO hyper-parameters chosen by sweep | lr {5e-4, 1e-3, 2e-3} × entropy {0, 0.01, 0.03} (6 configs), 2 seeds, validation days 900–901 only | `results_phase2/ppo_sweep/` | best setting was lr 1e-3 with entropy 0.01, the same as B14 | confirmed by sweep |
 | B18 | Exit categories | *on time*: exited with 0–15 min left (`min_viable_visit`); *early*: exited with ≥ 15 min unused; *late or out*: exited after the budget or ran out inside | `multi_env.py` (`exit_category`) | separates visitors who left early from those who left on time | design decision |
 
+- `B19` | Observation noise & sensor delay options (`E4`) | `obs_noise_sd` / `noise_sd` (`0.0` default; tested `0.0-0.20`), `delay_min` (`0.0` default; tested `0-30` min) | `multi_env.py`, `phase2_proposal_experiments.py` | Proposal H4 / E4 (crowd observations only; physical queue waits reflect true crowd) | design decision |
+| `B20` | E3 reward-weight variants | `balanced (1.00, 0.50)`, `interest_heavy (1.50, 0.35)`, `wait_averse (0.80, 0.80)` | `phase2_proposal_experiments.py` | Proposal E3 & section 9 #6 trade-off | design decision |
+| `B21` | E6 unseen shift test | `unseen_routes` (shifted windows + Khufu/10-12 routes); `unseen_personas` (`10/15/45/30` % mix) | `phase2_proposal_experiments.py` | Proposal E6 generalization check | design decision |
+
 ## Change log
 
 | Date | Change | By |
 |---|---|---|
 | 2026-12-10 | First Phase 2 version | |
 | 2026-12-10 | Added B15–B18 (capacity scaling, forecast baseline, PPO settings, exit categories) | |
+| 2026-12-13 | Fixed `_routed_at()` future clock jump and terminal timeout bootstrap; added `InterestsOnlyPolicy` and B19–B21 (`E2`, `E3`, `E4`, `E6`) | |

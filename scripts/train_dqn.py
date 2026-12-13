@@ -22,7 +22,7 @@ from gemrl.evaluation import evaluate_policy
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Train Double-DQN on Phase 1 MuseumEnv.")
-    p.add_argument("--steps", type=int, default=40_000, help="Environment steps per seed")
+    p.add_argument("--steps", type=int, default=18_000, help="Environment steps per seed")
     p.add_argument("--seeds", type=int, nargs="+", default=list(range(10)), help="Training seeds")
     p.add_argument("--eval-interval", type=int, default=2_000)
     p.add_argument("--eval-episodes", type=int, default=40)
